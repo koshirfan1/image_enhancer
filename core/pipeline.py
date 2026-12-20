@@ -24,6 +24,10 @@ class Settings:
     scratch_sens: float = 0.5
     jpeg_fix: int = 0
     auto_levels: float = 0.0
+    # colorize
+    colorize: bool = False
+    color_model: str = "ddcolor_int8"
+    color_strength: float = 1.0
     # faces
     faces: bool = False
     face_strength: float = 0.8
@@ -83,6 +87,13 @@ def enhance(img_rgb, settings: Settings, src_alpha=None, progress_cb=None) -> Re
     if s.denoise:
         report(0.06, "Denoise...")
         out = filters.denoise(out, s.denoise)
+
+    # 2b. colorize (before upscale: cheaper, and later steps see the coloured image)
+    if s.colorize:
+        report(0.07, "Colorize (pehli baar model download hoga)...")
+        colorizer = registry.get_colorizer(s.color_model, lambda p: report(0.07, f"Colorize model download... {int(p * 100)}%"))
+        out = colorizer.colorize(out, s.color_strength)
+        notes.append("Colorize hua")
     base = out  # smaller image, reused for background mask
 
     # 3. AI upscale

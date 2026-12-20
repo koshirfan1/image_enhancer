@@ -11,6 +11,10 @@ before/after slider with zoom. Sab kuch local PC par chalta hai.
 | Speed | Auto tile (free VRAM se), auto FP16 (NaN aaye to FP32), OOM par khud chhota tile |
 | Face restore | YuNet detection + GFPGAN v1.4 (ONNX), strength slider |
 | Old photo restore | Scratch removal, JPEG artifact fix, auto levels (faded colors) |
+| Colorize | B&W/sepia photo mein rang (DDColor-tiny ONNX), strength slider |
+| Batch | Poora folder/uploads ek saath, ZIP, har file ka alag error |
+| Models | Photo / Anime / General(fast) upscale models |
+| History + Compare | Har result disk par save (aakhri 30), koi bhi do ko slider mein compare, settings ka farq, "Set" se settings wapas |
 | Background remove | U2-Net (ONNX): transparent / white / black / custom color |
 | Viewer | Before/After slider, scroll zoom (32x), drag pan, double-click zoom |
 | Presets | Photo, Old/damaged photo, Portrait, Product cutout, Fast preview |
@@ -32,19 +36,21 @@ image_enhancer/
 │   ├── faces.py        GFPGAN face restore
 │   ├── background.py   U2-Net background removal
 │   ├── filters.py      denoise, sharpen, CLAHE, saturation
-│   └── pipeline.py     Settings + enhance() + save
+│   ├── history.py      results ka disk history + diff
+│   ├── pipeline.py     Settings + enhance() + save
 ├── ui/
 │   ├── sidebar.py      controls + presets
 │   ├── compare.py      slider/zoom viewer
+│   ├── history.py      History + Compare tab
 │   └── results.py      tabs + downloads
 ├── tests/            pytest
 ├── tools/            check_pc.py
 ├── models/           downloaded weights (auto)
-├── input/  output/
+├── input/  output/  history/
 └── _legacy/          purani files
 ```
 
-Pipeline order: old photo restore -> denoise -> AI upscale -> face restore -> filters -> background.
+Pipeline order: old photo restore -> denoise -> colorize -> AI upscale -> face restore -> filters -> background.
 
 ## Setup (sirf ek baar)
 
@@ -65,7 +71,8 @@ streamlit run app.py
 ```
 
 Models pehli baar use par khud download hote hain (`models/` mein):
-ESRGAN ~65 MB, GFPGAN ~340 MB, background ~170 MB (u2net) ya ~5 MB (u2netp).
+ESRGAN ~65 MB (anime ~17 MB, general ~5 MB), GFPGAN ~340 MB, colorize ~57 MB (HD ~220 MB),
+background ~170 MB (u2net) ya ~5 MB (u2netp).
 
 ## Tests
 

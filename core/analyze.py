@@ -3,8 +3,17 @@ import cv2
 import numpy as np
 
 
+def is_grayscale(img_rgb, threshold=8.0) -> bool:
+    """True for black & white, sepia-ish or very desaturated photos (tiny colour spread per pixel)."""
+    small = img_rgb[:: max(1, img_rgb.shape[0] // 256), :: max(1, img_rgb.shape[1] // 256)].astype(np.int16)
+    chroma = small.max(axis=2) - small.min(axis=2)
+    return float(chroma.mean()) < threshold and float(np.percentile(chroma, 95)) < threshold * 3
+
+
 def looks_like_illustration(img_rgb) -> bool:
     """True for flat-colour art (anime, cartoons, logos): few colours and mostly flat regions."""
+    if is_grayscale(img_rgb):
+        return False
     h, w = img_rgb.shape[:2]
     scale = 256 / max(h, w)
     small = cv2.resize(img_rgb, (max(1, int(w * scale)), max(1, int(h * scale))), interpolation=cv2.INTER_AREA) \

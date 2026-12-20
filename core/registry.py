@@ -10,6 +10,14 @@ def get_esrgan(key="esrgan", progress_cb=None):
     return _cache[name]
 
 
+def get_colorizer(key="ddcolor_int8", progress_cb=None):
+    name = f"color:{key}"
+    if name not in _cache:
+        from core.colorize import Colorizer
+        _cache[name] = Colorizer(key, progress_cb)
+    return _cache[name]
+
+
 def get_faces(progress_cb=None):
     if "faces" not in _cache:
         from core.faces import FaceRestorer

@@ -1,5 +1,6 @@
 """Before/After slider with scroll-zoom and drag-pan (self-contained HTML)."""
 import base64
+import html as html_lib
 import io
 
 import numpy as np
@@ -28,7 +29,7 @@ html,body{margin:0;padding:0;background:transparent;font-family:system-ui,sans-s
 <div id="v">
   <div id="st"><img id="a" src="__AFTER__"><img id="b" src="__BEFORE__"></div>
   <div id="h"><div id="k">&#8660;</div></div>
-  <div class="lb" style="left:10px">Before</div><div class="lb" style="right:10px">After</div>
+  <div class="lb" style="left:10px">__LL__</div><div class="lb" style="right:10px">__RL__</div>
   <div id="hint">Scroll = zoom &middot; drag = pan &middot; double-click = reset</div>
   <div id="tb"><span id="zl"></span><button id="zo">&minus;</button><button id="zi">+</button><button id="zr">Fit</button></div>
 </div>
@@ -118,7 +119,7 @@ def _data_uri(img: Image.Image) -> str:
     return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
 
 
-def build_html(before: Image.Image, after: Image.Image) -> str:
+def build_html(before: Image.Image, after: Image.Image, left="Before", right="After") -> str:
     after_rgb = _flatten(after)
     before_rgb = _flatten(before).resize(after_rgb.size, Image.BICUBIC)
     longest = max(after_rgb.size)
@@ -128,6 +129,8 @@ def build_html(before: Image.Image, after: Image.Image) -> str:
         after_rgb = after_rgb.resize(size, Image.LANCZOS)
         before_rgb = before_rgb.resize(size, Image.LANCZOS)
     return (_TEMPLATE
+            .replace("__LL__", html_lib.escape(left))
+            .replace("__RL__", html_lib.escape(right))
             .replace("__AFTER__", _data_uri(after_rgb))
             .replace("__BEFORE__", _data_uri(before_rgb))
             .replace("__IW__", str(after_rgb.width))
@@ -135,8 +138,8 @@ def build_html(before: Image.Image, after: Image.Image) -> str:
             .replace("__H__", str(_VIEW_HEIGHT)))
 
 
-def render_compare(before: Image.Image, after: Image.Image):
-    html = build_html(before, after)
+def render_compare(before: Image.Image, after: Image.Image, left="Before", right="After"):
+    html = build_html(before, after, left, right)
     height = _VIEW_HEIGHT + 6
     if hasattr(st, "iframe"):
         st.iframe(html, height=height)

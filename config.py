@@ -5,8 +5,10 @@ ROOT_DIR = Path(__file__).resolve().parent
 MODELS_DIR = ROOT_DIR / "models"
 INPUT_DIR = ROOT_DIR / "input"
 OUTPUT_DIR = ROOT_DIR / "output"
+HISTORY_DIR = ROOT_DIR / "history"
+MAX_HISTORY = 30  # oldest results are removed beyond this
 
-for _d in (MODELS_DIR, INPUT_DIR, OUTPUT_DIR):
+for _d in (MODELS_DIR, INPUT_DIR, OUTPUT_DIR, HISTORY_DIR):
     _d.mkdir(exist_ok=True)
 
 MODEL_SCALE = 4  # native scale of RealESRGAN_x4plus
@@ -36,6 +38,16 @@ ASSETS = {
         "path": MODELS_DIR / "gfpgan_1.4.onnx",
         "min_bytes": 300_000_000,
     },
+    "ddcolor_int8": {
+        "url": "https://huggingface.co/momoapps/optimix-models/resolve/main/ddcolor-paper-tiny-int8.onnx",
+        "path": MODELS_DIR / "ddcolor-paper-tiny-int8.onnx",
+        "min_bytes": 50_000_000,
+    },
+    "ddcolor_fp32": {
+        "url": "https://huggingface.co/momoapps/optimix-models/resolve/main/ddcolor-paper-tiny.onnx",
+        "path": MODELS_DIR / "ddcolor-paper-tiny.onnx",
+        "min_bytes": 200_000_000,
+    },
     "yunet": {
         "url": f"{_GH}/opencv/opencv_zoo/raw/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx",
         "path": MODELS_DIR / "face_detection_yunet_2023mar.onnx",
@@ -54,6 +66,7 @@ ASSETS = {
 }
 
 BG_MODELS = {"u2net (quality)": "u2net", "u2netp (fast)": "u2netp"}
+COLOR_MODELS = {"Standard (57 MB)": "ddcolor_int8", "HD (220 MB)": "ddcolor_fp32"}
 
 # label -> asset key. All three are native 4x models.
 UPSCALE_MODELS = {

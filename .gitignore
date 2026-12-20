@@ -1,5 +1,6 @@
 models/
 output/
+history/
 input/*
 !input/.gitkeep
 __pycache__/

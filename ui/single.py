@@ -6,7 +6,7 @@ import torch
 from PIL import Image
 
 import config
-from core import analyze, pipeline
+from core import analyze, history, pipeline
 from ui.results import render_result
 
 
@@ -19,6 +19,9 @@ def render_single(settings):
     img, src_alpha = pipeline.load_image(uploaded)
     h, w = img.shape[:2]
     st.write(f"Original: **{w} x {h}** px")
+    if not settings.colorize and analyze.is_grayscale(img):
+        st.info("Hint: ye black & white (ya bohot faded) photo lagti hai. Sidebar mein Preset **B&W to color** "
+                "ya Colorize on karke rang bhar sakte hain.")
     if settings.use_ai and settings.sr_model == "esrgan" and analyze.looks_like_illustration(img):
         st.info("Hint: ye image illustration/anime jaisi lagti hai. Sidebar mein Upscale model "
                 "**Anime / illustration** try karein, aksar behtar nateeja deta hai.")
@@ -37,6 +40,11 @@ def render_single(settings):
             st.session_state["orig"] = Image.fromarray(img)
             st.session_state["result"] = pipeline.to_pil(res)
             st.session_state["notes"] = res.notes
+            try:  # history must never break a successful run
+                history.default().add(st.session_state["result"], uploaded.name, settings,
+                                      res.notes, time.time() - t0)
+            except OSError as e:
+                st.warning(f"History save nahi hui: {e}")
         except torch.cuda.OutOfMemoryError:
             bar.empty()
             st.error("GPU memory khatam ho gayi, tile size chhota karein ya image chhoti rakhein.")
