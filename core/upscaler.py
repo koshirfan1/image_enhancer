@@ -16,11 +16,13 @@ class _HalfFailure(Exception):
     pass
 
 
-def auto_tile(use_half: bool) -> int:
+def auto_tile(use_half: bool, factor: float = 1.0) -> int:
     if not torch.cuda.is_available():
         return 256
     free, _ = torch.cuda.mem_get_info()
-    budget = (free / 1024**3) * (2.0 if use_half else 1.0)  # fp32-equivalent GB
+    budget = (free / 1024**3) * (2.0 if use_half else 1.0) * factor  # fp32-equivalent GB
+    if budget >= 9.0:
+        return 768
     if budget >= 5.0:
         return 512
     if budget >= 3.0:
@@ -85,7 +87,8 @@ def ai_upscale(img_rgb, model, tile=-1, pad=12, half="auto", progress_cb=None):
     device = next(model.parameters()).device
     on_cuda = device.type == "cuda"
     use_half = on_cuda and half in ("auto", "on")
-    cur_tile = auto_tile(use_half) if tile < 0 else tile
+    factor = getattr(model, "mem_factor", 1.0)
+    cur_tile = auto_tile(use_half, factor) if tile < 0 else tile
 
     while True:
         try:
@@ -94,7 +97,7 @@ def ai_upscale(img_rgb, model, tile=-1, pad=12, half="auto", progress_cb=None):
         except _HalfFailure:
             use_half = False  # FP16 gave NaN on this GPU -> use FP32
             if tile < 0:
-                cur_tile = auto_tile(False)
+                cur_tile = auto_tile(False, factor)
         except torch.cuda.OutOfMemoryError:
             torch.cuda.empty_cache()
             nxt = cur_tile // 2 if cur_tile > 0 else 512

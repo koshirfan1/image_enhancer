@@ -15,6 +15,7 @@ from core import filters, registry, restore
 class Settings:
     # AI upscale / speed
     use_ai: bool = True
+    sr_model: str = "esrgan"  # esrgan | esrgan_anime | general_v3
     scale: int = 4
     tile: int = -1            # -1 auto, 0 whole image, else tile size
     half: str = "auto"        # auto | on | off
@@ -87,7 +88,7 @@ def enhance(img_rgb, settings: Settings, src_alpha=None, progress_cb=None) -> Re
     # 3. AI upscale
     if s.use_ai:
         report(0.08, "Model load ho raha hai (pehli baar download hoga)...")
-        model = registry.get_esrgan(lambda p: report(0.08, f"ESRGAN download... {int(p * 100)}%"))
+        model = registry.get_esrgan(s.sr_model, lambda p: report(0.08, f"Model download... {int(p * 100)}%"))
         from core.upscaler import ai_upscale, resize_to_scale
         out = ai_upscale(out, model, tile=s.tile, half=s.half,
                          progress_cb=lambda p: report(0.10 + 0.55 * p, f"AI upscale... {int(p * 100)}%"))

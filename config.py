@@ -21,6 +21,16 @@ ASSETS = {
         "path": MODELS_DIR / "RealESRGAN_x4plus.pth",
         "min_bytes": 60_000_000,
     },
+    "esrgan_anime": {
+        "url": f"{_GH}/xinntao/Real-ESRGAN/releases/download/v0.2.2.4/RealESRGAN_x4plus_anime_6B.pth",
+        "path": MODELS_DIR / "RealESRGAN_x4plus_anime_6B.pth",
+        "min_bytes": 15_000_000,
+    },
+    "general_v3": {
+        "url": f"{_GH}/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-general-x4v3.pth",
+        "path": MODELS_DIR / "realesr-general-x4v3.pth",
+        "min_bytes": 4_000_000,
+    },
     "gfpgan": {
         "url": f"{_GH}/facefusion/facefusion-assets/releases/download/models/gfpgan_1.4.onnx",
         "path": MODELS_DIR / "gfpgan_1.4.onnx",
@@ -44,3 +54,10 @@ ASSETS = {
 }
 
 BG_MODELS = {"u2net (quality)": "u2net", "u2netp (fast)": "u2netp"}
+
+# label -> asset key. All three are native 4x models.
+UPSCALE_MODELS = {
+    "Photo (best quality)": "esrgan",
+    "Anime / illustration": "esrgan_anime",
+    "General (fast, light)": "general_v3",
+}

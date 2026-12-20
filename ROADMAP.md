@@ -12,7 +12,7 @@ Rule: har step ke baad app chala kar check karein, phir agla step.
 
 ## v3 (in progress)
 - [x] Step 1: Batch processing (tab, folder/upload, ZIP, per-file error isolation)
-- [ ] Step 2: Alag models (anime/illustration, general-v3 fast)
+- [x] Step 2: Alag models (Photo / Anime 6B / General v3 fast) + illustration hint + Anime preset
 - [ ] Step 3: Colorize (black & white -> color, DDColor ONNX)
 - [ ] Step 4: History + compare any two results
 

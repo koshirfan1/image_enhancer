@@ -2,11 +2,12 @@
 _cache = {}
 
 
-def get_esrgan(progress_cb=None):
-    if "esrgan" not in _cache:
+def get_esrgan(key="esrgan", progress_cb=None):
+    name = f"sr:{key}"
+    if name not in _cache:
         from core import weights
-        _cache["esrgan"] = weights.load_model(progress_cb)
-    return _cache["esrgan"]
+        _cache[name] = weights.load_model(key, progress_cb)
+    return _cache[name]
 
 
 def get_faces(progress_cb=None):

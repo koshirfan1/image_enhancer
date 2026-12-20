@@ -6,7 +6,7 @@ import torch
 from PIL import Image
 
 import config
-from core import pipeline
+from core import analyze, pipeline
 from ui.results import render_result
 
 
@@ -19,6 +19,9 @@ def render_single(settings):
     img, src_alpha = pipeline.load_image(uploaded)
     h, w = img.shape[:2]
     st.write(f"Original: **{w} x {h}** px")
+    if settings.use_ai and settings.sr_model == "esrgan" and analyze.looks_like_illustration(img):
+        st.info("Hint: ye image illustration/anime jaisi lagti hai. Sidebar mein Upscale model "
+                "**Anime / illustration** try karein, aksar behtar nateeja deta hai.")
     if pipeline.output_too_big(img.shape, settings):
         st.warning(f"Output {config.MAX_OUTPUT_SIDE} px se bara hoga. Scale kam karein ya image chhoti rakhein.")
 

@@ -10,7 +10,7 @@ HALF_OPTIONS = ["Auto", "On", "Off"]
 BG_MODES = ["Transparent", "White", "Black", "Custom color"]
 
 DEFAULTS = {
-    "use_ai": True, "scale": 4, "tile": "Auto (best)", "half": "Auto",
+    "use_ai": True, "sr_model": "Photo (best quality)", "scale": 4, "tile": "Auto (best)", "half": "Auto",
     "scratches": False, "scratch_sens": 0.5, "jpeg_fix": 0, "auto_levels": 0.0,
     "faces": False, "face_strength": 0.8,
     "denoise": 0, "sharpen": 0.3, "clahe": 0.0, "saturation": 1.0,
@@ -27,7 +27,8 @@ PRESETS = {
     },
     "Portrait": {"scale": 4, "faces": True, "face_strength": 0.8, "sharpen": 0.3, "saturation": 1.05},
     "Product cutout": {"scale": 2, "remove_bg": True, "bg_mode": "Transparent", "sharpen": 0.4},
-    "Fast preview": {"scale": 2, "sharpen": 0.2},
+    "Anime / illustration": {"sr_model": "Anime / illustration", "scale": 4, "sharpen": 0.1, "denoise": 0},
+    "Fast preview": {"sr_model": "General (fast, light)", "scale": 2, "sharpen": 0.2},
 }
 
 
@@ -51,6 +52,10 @@ def render_sidebar() -> Settings:
 
         with st.expander("AI Upscale + Speed", expanded=True):
             st.checkbox("Real-ESRGAN upscale", key="use_ai")
+            st.selectbox("Upscale model", list(config.UPSCALE_MODELS), key="sr_model",
+                         disabled=not st.session_state["use_ai"],
+                         help="Photo: sab se achha detail. Anime: drawings/illustrations/cartoons. "
+                              "General: bohot tez aur kam VRAM, quality thori kam.")
             st.select_slider("Upscale factor", options=[2, 3, 4], key="scale", disabled=not st.session_state["use_ai"])
             st.selectbox("Tile size", list(TILE_OPTIONS), key="tile",
                          help="Auto: free VRAM dekh kar sab se bara safe tile (sab se tez). Out of memory aaye to khud chhota kar leta hai.")
@@ -85,7 +90,8 @@ def render_sidebar() -> Settings:
 
     g = st.session_state
     return Settings(
-        use_ai=g["use_ai"], scale=g["scale"], tile=TILE_OPTIONS[g["tile"]], half=g["half"].lower(),
+        use_ai=g["use_ai"], sr_model=config.UPSCALE_MODELS[g["sr_model"]], scale=g["scale"],
+        tile=TILE_OPTIONS[g["tile"]], half=g["half"].lower(),
         scratches=g["scratches"], scratch_sens=g["scratch_sens"], jpeg_fix=g["jpeg_fix"], auto_levels=g["auto_levels"],
         faces=g["faces"], face_strength=g["face_strength"],
         denoise=g["denoise"], sharpen=g["sharpen"], clahe=g["clahe"], saturation=g["saturation"],
