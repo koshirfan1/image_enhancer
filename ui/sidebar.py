@@ -11,6 +11,8 @@ BG_MODES = ["Transparent", "White", "Black", "Custom color"]
 
 DEFAULTS = {
     "use_ai": True, "sr_model": "Photo (best quality)", "scale": 4, "tile": "Auto (best)", "half": "Auto",
+    "target": "Scale factor (2x/3x/4x)", "custom_long_side": 2560, "auto_tune": False,
+    "ai_strength": 1.0, "grain": 0.0,
     "scratches": False, "scratch_sens": 0.5, "jpeg_fix": 0, "auto_levels": 0.0,
     "colorize": False, "color_model": "Standard (57 MB)", "color_strength": 1.0,
     "faces": False, "face_strength": 0.8,
@@ -21,6 +23,8 @@ DEFAULTS = {
 
 PRESETS = {
     "Custom": None,
+    "AI HD Scaler (4K)": {"target": "4K UHD (3840 px)", "auto_tune": True, "sharpen": 0.3, "ai_strength": 0.9, "grain": 0.1},
+    "AI HD Scaler (1080p)": {"target": "HD 1080p (1920 px)", "auto_tune": True, "sharpen": 0.3},
     "Photo (balanced)": {"scale": 4, "sharpen": 0.3},
     "Old / damaged photo": {
         "scale": 4, "scratches": True, "scratch_sens": 0.5, "jpeg_fix": 2, "auto_levels": 0.7,
@@ -49,8 +53,9 @@ def apply_settings(d: dict):
 
     Use as a button on_click callback (widget state can only be set before widgets are drawn).
     """
-    special = {"sr_model", "tile", "half", "color_model", "bg_model"}
+    special = {"sr_model", "tile", "half", "color_model", "bg_model", "target"}
     state = {k: d.get(k, v) for k, v in DEFAULTS.items() if k not in special}
+    state["target"] = _rev(config.TARGETS, d.get("target", "scale"), DEFAULTS["target"])
     state["sr_model"] = _rev(config.UPSCALE_MODELS, d.get("sr_model"), DEFAULTS["sr_model"])
     state["tile"] = _rev(TILE_OPTIONS, d.get("tile", -1), DEFAULTS["tile"])
     half = str(d.get("half", "auto")).capitalize()
@@ -82,11 +87,26 @@ def render_sidebar() -> Settings:
 
         with st.expander("AI Upscale + Speed", expanded=True):
             st.checkbox("Real-ESRGAN upscale", key="use_ai")
+            ai_on = st.session_state["use_ai"]
+            st.selectbox("Output size", list(config.TARGETS), key="target", disabled=not ai_on,
+                         help="Scale factor: 2x/3x/4x. Ya seedha HD/4K/8K chunein: image ki lambi side us size ki hogi "
+                              "(zaroorat ho to 2 pass mein, 16x tak).")
+            by_scale = config.TARGETS[st.session_state["target"]] == "scale"
+            if config.TARGETS[st.session_state["target"]] == "custom":
+                st.number_input("Lambi side (px)", 256, config.MAX_OUTPUT_SIDE, step=128, key="custom_long_side",
+                                disabled=not ai_on)
+            st.select_slider("Upscale factor", options=[2, 3, 4], key="scale", disabled=not (ai_on and by_scale))
+            st.checkbox("Auto-tune", key="auto_tune", disabled=not ai_on,
+                        help="Image dekh kar khud model (photo/anime) aur zaroori denoise + JPEG fix chunta hai.")
+            tuned = st.session_state["auto_tune"]
             st.selectbox("Upscale model", list(config.UPSCALE_MODELS), key="sr_model",
-                         disabled=not st.session_state["use_ai"],
+                         disabled=not ai_on or tuned,
                          help="Photo: sab se achha detail. Anime: drawings/illustrations/cartoons. "
-                              "General: bohot tez aur kam VRAM, quality thori kam.")
-            st.select_slider("Upscale factor", options=[2, 3, 4], key="scale", disabled=not st.session_state["use_ai"])
+                              "General: bohot tez aur kam VRAM, quality thori kam. Auto-tune on ho to ye khud chuna jata hai.")
+            st.slider("AI strength", 0.0, 1.0, step=0.05, key="ai_strength", disabled=not ai_on,
+                      help="1.0 = poora AI detail. Result 'plastic' ya 'painted' lage to kam karein (simple upscale se mix hota hai).")
+            st.slider("Natural grain", 0.0, 1.0, step=0.05, key="grain",
+                      help="Halka film grain, AI ki zyada smooth look chhupata hai.")
             st.selectbox("Tile size", list(TILE_OPTIONS), key="tile",
                          help="Auto: free VRAM dekh kar sab se bara safe tile (sab se tez). Out of memory aaye to khud chhota kar leta hai.")
             st.selectbox("FP16", HALF_OPTIONS, key="half",
@@ -128,6 +148,8 @@ def render_sidebar() -> Settings:
     g = st.session_state
     return Settings(
         use_ai=g["use_ai"], sr_model=config.UPSCALE_MODELS[g["sr_model"]], scale=g["scale"],
+        target=config.TARGETS[g["target"]], custom_long_side=int(g["custom_long_side"]), auto_tune=g["auto_tune"],
+        ai_strength=g["ai_strength"], grain=g["grain"],
         tile=TILE_OPTIONS[g["tile"]], half=g["half"].lower(),
         scratches=g["scratches"], scratch_sens=g["scratch_sens"], jpeg_fix=g["jpeg_fix"], auto_levels=g["auto_levels"],
         colorize=g["colorize"], color_model=config.COLOR_MODELS[g["color_model"]], color_strength=g["color_strength"],

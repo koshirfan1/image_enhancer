@@ -74,7 +74,7 @@ def test_diff_lists_only_changes(tmp_path):
     assert rows["Upscale model"] == ("Photo (best quality)", "General (fast, light)")
     assert rows["Scale"] == ("4", "2")
     assert rows["Time (sec)"] == ("10", "3")
-    assert rows["Output size"] == ("64 x 48", "32 x 24")
+    assert rows["Output pixels"] == ("64 x 48", "32 x 24")
     assert "Face restore" not in rows  # unchanged
 
 

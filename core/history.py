@@ -13,6 +13,8 @@ THUMB_SIZE = 320
 
 KEY_LABELS = {
     "use_ai": "AI upscale", "sr_model": "Upscale model", "scale": "Scale", "tile": "Tile", "half": "FP16",
+    "target": "Output size", "custom_long_side": "Custom long side", "auto_tune": "Auto-tune",
+    "ai_strength": "AI strength", "grain": "Natural grain",
     "scratches": "Scratch removal", "scratch_sens": "Scratch sensitivity", "jpeg_fix": "JPEG fix",
     "auto_levels": "Auto levels", "colorize": "Colorize", "color_model": "Colorize model",
     "color_strength": "Color strength", "faces": "Face restore", "face_strength": "Face strength",
@@ -31,6 +33,8 @@ def fmt_value(key, value):
         return _reverse(config.COLOR_MODELS, value)
     if key == "bg_model":
         return _reverse(config.BG_MODELS, value)
+    if key == "target":
+        return _reverse(config.TARGETS, value)
     if key == "tile":
         return {-1: "Auto", 0: "Whole image"}.get(value, str(value))
     if isinstance(value, float):
@@ -154,7 +158,7 @@ def diff(a: Entry, b: Entry):
         if va != vb:
             rows.append((KEY_LABELS[key], fmt_value(key, va), fmt_value(key, vb)))
     if (a.width, a.height) != (b.width, b.height):
-        rows.append(("Output size", f"{a.width} x {a.height}", f"{b.width} x {b.height}"))
+        rows.append(("Output pixels", f"{a.width} x {a.height}", f"{b.width} x {b.height}"))
     if a.seconds != b.seconds:
         rows.append(("Time (sec)", f"{a.seconds:g}", f"{b.seconds:g}"))
     return rows

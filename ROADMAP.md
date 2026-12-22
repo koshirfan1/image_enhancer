@@ -16,6 +16,13 @@ Rule: har step ke baad app chala kar check karein, phir agla step.
 - [x] Step 3: Colorize (DDColor-tiny ONNX, Standard/HD, strength slider, B&W hint, "B&W to color" preset)
 - [x] Step 4: History + compare any two results (disk history, settings diff, restore settings)
 
+## Quality plan (AI HD Scaler)
+- [x] Phase A: target size (HD/QHD/4K/8K/custom), 2-pass, auto-tune, feathered tiles, AI strength, grain, luminance-only sharpen
+- [ ] Phase B: model zoo (spandrel: SwinIR, RealPLKSR, 4x-UltraSharp .pth)
+- [ ] Phase C: quality tiers (Fast/Balanced/Max), self-ensemble (TTA)
+- [ ] Phase D: CodeFormer for faces
+- [ ] Phase E: benchmark tool (contact sheet + PSNR/SSIM)
+
 ## Baad mein
 - CodeFormer, BiRefNet cutout + manual brush, video/GIF, desktop app (pywebview/PyInstaller),
   custom presets save/load, output options (EXIF/DPI), crop-region enhance, onnxruntime-gpu.

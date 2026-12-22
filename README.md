@@ -7,7 +7,9 @@ before/after slider with zoom. Sab kuch local PC par chalta hai.
 
 | Feature | Kaise kaam karta hai |
 |---|---|
-| AI upscale 2x/3x/4x | Real-ESRGAN x4plus, tiled (6 GB VRAM ke liye) |
+| AI upscale 2x/3x/4x | Real-ESRGAN x4plus, tiled (6 GB VRAM ke liye), tiles ke jorr seamless (feathered blending) |
+| AI HD Scaler | Output size seedha chunein: 1080p / 1440p / 4K / 8K / custom. Zaroorat ho to 2 pass (16x tak). Auto-tune image dekh kar model + denoise + JPEG fix chunta hai |
+| Natural look | AI strength (plain upscale se mix, "plastic" look kam), natural film grain, luminance-only sharpen (rang ke kinaray nahi) |
 | Speed | Auto tile (free VRAM se), auto FP16 (NaN aaye to FP32), OOM par khud chhota tile |
 | Face restore | YuNet detection + GFPGAN v1.4 (ONNX), strength slider |
 | Old photo restore | Scratch removal, JPEG artifact fix, auto levels (faded colors) |
@@ -36,6 +38,7 @@ image_enhancer/
 │   ├── faces.py        GFPGAN face restore
 │   ├── background.py   U2-Net background removal
 │   ├── filters.py      denoise, sharpen, CLAHE, saturation
+│   ├── target.py       output size planning (HD/4K/8K, passes)
 │   ├── history.py      results ka disk history + diff
 │   ├── pipeline.py     Settings + enhance() + save
 ├── ui/
@@ -50,7 +53,7 @@ image_enhancer/
 └── _legacy/          purani files
 ```
 
-Pipeline order: old photo restore -> denoise -> colorize -> AI upscale -> face restore -> filters -> background.
+Pipeline order: auto-tune -> old photo restore -> denoise -> colorize -> AI upscale (1-2 pass) -> face restore -> filters + grain -> background.
 
 ## Setup (sirf ek baar)
 

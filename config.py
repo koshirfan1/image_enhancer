@@ -68,6 +68,18 @@ ASSETS = {
 BG_MODELS = {"u2net (quality)": "u2net", "u2netp (fast)": "u2netp"}
 COLOR_MODELS = {"Standard (57 MB)": "ddcolor_int8", "HD (220 MB)": "ddcolor_fp32"}
 
+# Output size choices (AI HD Scaler). Long side in px is in TARGET_LONG_SIDE.
+TARGETS = {
+    "Scale factor (2x/3x/4x)": "scale",
+    "HD 1080p (1920 px)": "hd",
+    "QHD 1440p (2560 px)": "qhd",
+    "4K UHD (3840 px)": "4k",
+    "8K UHD (7680 px)": "8k",
+    "Custom long side": "custom",
+}
+TARGET_LONG_SIDE = {"hd": 1920, "qhd": 2560, "4k": 3840, "8k": 7680}
+MAX_AI_FACTOR = 16.0  # two 4x passes at most
+
 # label -> asset key. All three are native 4x models.
 UPSCALE_MODELS = {
     "Photo (best quality)": "esrgan",

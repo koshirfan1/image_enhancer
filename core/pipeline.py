@@ -1,5 +1,5 @@
 """High-level pipeline: settings -> enhanced image. UI-independent."""
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Optional
 
@@ -8,7 +8,7 @@ import numpy as np
 from PIL import Image, ImageOps
 
 import config
-from core import filters, registry, restore
+from core import analyze, filters, registry, restore, target
 
 
 @dataclass
@@ -17,6 +17,12 @@ class Settings:
     use_ai: bool = True
     sr_model: str = "esrgan"  # esrgan | esrgan_anime | general_v3
     scale: int = 4
+    # AI HD Scaler
+    target: str = "scale"          # scale | hd | qhd | 4k | 8k | custom
+    custom_long_side: int = 2560   # px, used when target == custom
+    auto_tune: bool = False        # pick model + denoise + JPEG fix from the image itself
+    ai_strength: float = 1.0       # 1 = pure AI, lower = mix in a plain upscale (less "painted")
+    grain: float = 0.0             # subtle film grain at the end, 0..1
     tile: int = -1            # -1 auto, 0 whole image, else tile size
     half: str = "auto"        # auto | on | off
     # old photo restore
@@ -61,8 +67,29 @@ def load_image(file_or_path):
 
 
 def output_too_big(shape, settings: Settings) -> bool:
-    factor = settings.scale if settings.use_ai else 1
-    return max(shape[:2]) * factor > config.MAX_OUTPUT_SIDE
+    h, w = shape[:2]
+    size = target.plan(h, w, settings).out_size or (w, h)
+    return max(size) > config.MAX_OUTPUT_SIDE
+
+
+def _ai_stage(out, s: Settings, plan, report):
+    """One 4x pass per planned size: 4x model -> exact size -> optional blend with a plain upscale."""
+    report(0.08, "Model load ho raha hai (pehli baar download hoga)...")
+    model = registry.get_esrgan(s.sr_model, lambda p: report(0.08, f"Model download... {int(p * 100)}%"))
+    from core.upscaler import ai_upscale, resize_to
+
+    n = plan.passes
+    for i, size in enumerate(plan.sizes):
+        src = out
+        up = ai_upscale(
+            src, model, tile=s.tile, half=s.half,
+            progress_cb=lambda p, i=i: report(0.10 + 0.55 * ((i + p) / n), f"AI upscale {i + 1}/{n}... {int(p * 100)}%"),
+        )
+        up = resize_to(up, size)
+        if s.ai_strength < 0.999:
+            up = filters.blend(up, resize_to(src, size), s.ai_strength)
+        out = up
+    return out
 
 
 def enhance(img_rgb, settings: Settings, src_alpha=None, progress_cb=None) -> Result:
@@ -72,6 +99,15 @@ def enhance(img_rgb, settings: Settings, src_alpha=None, progress_cb=None) -> Re
     notes = []
     h, w = img_rgb.shape[:2]
     out = img_rgb
+
+    # 0. auto-tune: look at the image, pick model and pre-cleaning
+    if s.auto_tune:
+        report(0.01, "Image analyze ho rahi hai...")
+        prof = analyze.recommend(img_rgb)
+        s = replace(s, sr_model=prof.sr_model, denoise=max(s.denoise, prof.denoise),
+                    jpeg_fix=max(s.jpeg_fix, prof.jpeg_fix))
+        notes.append(prof.summary)
+    plan = target.plan(h, w, s)
 
     # 1. old photo restoration
     if s.scratches or s.jpeg_fix or s.auto_levels:
@@ -97,13 +133,12 @@ def enhance(img_rgb, settings: Settings, src_alpha=None, progress_cb=None) -> Re
     base = out  # smaller image, reused for background mask
 
     # 3. AI upscale
-    if s.use_ai:
-        report(0.08, "Model load ho raha hai (pehli baar download hoga)...")
-        model = registry.get_esrgan(s.sr_model, lambda p: report(0.08, f"Model download... {int(p * 100)}%"))
-        from core.upscaler import ai_upscale, resize_to_scale
-        out = ai_upscale(out, model, tile=s.tile, half=s.half,
-                         progress_cb=lambda p: report(0.10 + 0.55 * p, f"AI upscale... {int(p * 100)}%"))
-        out = resize_to_scale(out, (h, w), s.scale)
+    if s.use_ai and plan.passes:
+        out = _ai_stage(out, s, plan, report)
+        ow, oh = plan.out_size
+        notes.append(f"AI upscale: {w} x {h} -> {ow} x {oh} ({plan.passes} pass)")
+    if plan.note:
+        notes.append(plan.note)
 
     # 4. faces (after upscale so faces get the full resolution)
     if s.faces:
@@ -117,6 +152,7 @@ def enhance(img_rgb, settings: Settings, src_alpha=None, progress_cb=None) -> Re
     out = filters.local_contrast(out, s.clahe)
     out = filters.sharpen(out, s.sharpen)
     out = filters.saturation(out, s.saturation)
+    out = filters.add_grain(out, s.grain)
 
     # 6. background
     alpha = None

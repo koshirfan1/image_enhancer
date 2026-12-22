@@ -6,7 +6,7 @@ import torch
 from PIL import Image
 
 import config
-from core import analyze, history, pipeline
+from core import analyze, history, pipeline, target
 from ui.results import render_result
 
 
@@ -19,14 +19,21 @@ def render_single(settings):
     img, src_alpha = pipeline.load_image(uploaded)
     h, w = img.shape[:2]
     st.write(f"Original: **{w} x {h}** px")
+    plan = target.plan(h, w, settings)
+    if plan.passes:
+        ow, oh = plan.out_size
+        extra = " (2 pass)" if plan.passes > 1 else ""
+        st.write(f"Output (AI): **{ow} x {oh}** px, {plan.factor:.2f}x{extra}")
+    if plan.note:
+        st.caption(plan.note)
     if not settings.colorize and analyze.is_grayscale(img):
         st.info("Hint: ye black & white (ya bohot faded) photo lagti hai. Sidebar mein Preset **B&W to color** "
                 "ya Colorize on karke rang bhar sakte hain.")
-    if settings.use_ai and settings.sr_model == "esrgan" and analyze.looks_like_illustration(img):
+    if settings.use_ai and not settings.auto_tune and settings.sr_model == "esrgan" and analyze.looks_like_illustration(img):
         st.info("Hint: ye image illustration/anime jaisi lagti hai. Sidebar mein Upscale model "
                 "**Anime / illustration** try karein, aksar behtar nateeja deta hai.")
     if pipeline.output_too_big(img.shape, settings):
-        st.warning(f"Output {config.MAX_OUTPUT_SIDE} px se bara hoga. Scale kam karein ya image chhoti rakhein.")
+        st.warning(f"Output {config.MAX_OUTPUT_SIDE} px se bara hoga. Size ya scale kam karein.")
 
     if st.button("Enhance karein", type="primary"):
         t0 = time.time()

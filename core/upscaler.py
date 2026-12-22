@@ -1,15 +1,19 @@
-"""Tiled AI upscaling, tuned for speed on small GPUs.
+"""Tiled AI upscaling with feathered (seam-free) blending, tuned for speed on small GPUs.
 
-- tile=-1 -> picked automatically from free VRAM
+- tile=-1  -> picked automatically from free VRAM
+- tiles overlap and are cross-faded with linear ramps, so no visible seams
 - half="auto" -> FP16 on CUDA; falls back to FP32 if FP16 produces NaN/inf
 - CUDA out-of-memory -> tile is halved and the run is retried automatically
 """
 import copy
 
 import cv2
+import numpy as np
 import torch
 
 import config
+
+OVERLAP = 32  # input pixels shared by neighbouring tiles
 
 
 class _HalfFailure(Exception):
@@ -38,8 +42,30 @@ def _half_copy(model):
     return model._half_copy
 
 
+def _starts(length: int, tile: int, step: int):
+    """Tile start positions that cover [0, length) with overlap; the last tile is flush with the edge."""
+    if length <= tile:
+        return [0]
+    starts = list(range(0, length - tile, step))
+    starts.append(length - tile)
+    return starts
+
+
+def _ramp(n_out: int, ramp_len: int, left: bool, right: bool) -> np.ndarray:
+    """1-D blend weights for one tile edge-to-edge (output pixels). Border sides stay at 1."""
+    w = np.ones(n_out, np.float32)
+    ramp_len = min(ramp_len, n_out // 2)
+    if ramp_len > 0:
+        up = (np.arange(ramp_len, dtype=np.float32) + 1.0) / (ramp_len + 1.0)
+        if left:
+            w[:ramp_len] = up
+        if right:
+            w[n_out - ramp_len:] = up[::-1]
+    return w
+
+
 @torch.inference_mode()
-def _run_tiles(img_rgb, model, device, tile, pad, use_half, progress_cb):
+def _run_tiles(img_rgb, model, device, tile, use_half, progress_cb):
     s = config.MODEL_SCALE
     t = torch.from_numpy(img_rgb).permute(2, 0, 1).float().div(255.0).unsqueeze(0)
     h, w = t.shape[2], t.shape[3]
@@ -57,28 +83,34 @@ def _run_tiles(img_rgb, model, device, tile, pad, use_half, progress_cb):
         out = run(t)
         if progress_cb:
             progress_cb(1.0)
-    else:
-        out = torch.zeros(1, 3, h * s, w * s)
-        ys, xs = list(range(0, h, tile)), list(range(0, w, tile))
-        total, done = len(ys) * len(xs), 0
-        for y in ys:
-            for x in xs:
-                y1, x1 = min(y + tile, h), min(x + tile, w)
-                yp0, yp1 = max(y - pad, 0), min(y1 + pad, h)
-                xp0, xp1 = max(x - pad, 0), min(x1 + pad, w)
-                res = run(t[:, :, yp0:yp1, xp0:xp1])
-                oy0, ox0 = (y - yp0) * s, (x - xp0) * s
-                out[:, :, y * s:y1 * s, x * s:x1 * s] = res[
-                    :, :, oy0:oy0 + (y1 - y) * s, ox0:ox0 + (x1 - x) * s
-                ]
-                done += 1
-                if progress_cb:
-                    progress_cb(done / total)
+        return out.squeeze(0).permute(1, 2, 0).mul(255.0).round().byte().numpy()
 
-    return out.squeeze(0).permute(1, 2, 0).mul(255.0).round().byte().numpy()
+    overlap = max(4, min(OVERLAP, tile // 4))
+    step = tile - overlap
+    ys, xs = _starts(h, tile, step), _starts(w, tile, step)
+    acc = torch.zeros(3, h * s, w * s)
+    wsum = torch.zeros(h * s, w * s)
+    total, done = len(ys) * len(xs), 0
+
+    for y0 in ys:
+        y1 = min(y0 + tile, h)
+        wy = _ramp((y1 - y0) * s, overlap * s, left=y0 > 0, right=y1 < h)
+        for x0 in xs:
+            x1 = min(x0 + tile, w)
+            wx = _ramp((x1 - x0) * s, overlap * s, left=x0 > 0, right=x1 < w)
+            res = run(t[:, :, y0:y1, x0:x1])[0]
+            weight = torch.from_numpy(np.outer(wy, wx))
+            acc[:, y0 * s:y1 * s, x0 * s:x1 * s] += res * weight
+            wsum[y0 * s:y1 * s, x0 * s:x1 * s] += weight
+            done += 1
+            if progress_cb:
+                progress_cb(done / total)
+
+    out = acc / wsum.clamp_min(1e-6)
+    return out.permute(1, 2, 0).mul(255.0).round().clamp_(0, 255).byte().numpy()
 
 
-def ai_upscale(img_rgb, model, tile=-1, pad=12, half="auto", progress_cb=None):
+def ai_upscale(img_rgb, model, tile=-1, half="auto", progress_cb=None):
     """HxWx3 uint8 RGB -> (4H)x(4W)x3 uint8 RGB.
 
     tile: -1 auto, 0 whole image, else tile size.
@@ -93,7 +125,7 @@ def ai_upscale(img_rgb, model, tile=-1, pad=12, half="auto", progress_cb=None):
     while True:
         try:
             m = _half_copy(model) if use_half else model
-            return _run_tiles(img_rgb, m, device, cur_tile, pad, use_half, progress_cb)
+            return _run_tiles(img_rgb, m, device, cur_tile, use_half, progress_cb)
         except _HalfFailure:
             use_half = False  # FP16 gave NaN on this GPU -> use FP32
             if tile < 0:
@@ -109,11 +141,17 @@ def ai_upscale(img_rgb, model, tile=-1, pad=12, half="auto", progress_cb=None):
                 torch.cuda.empty_cache()
 
 
+def resize_to(img_rgb, size):
+    """Exact (width, height) resize: area for shrinking (clean), Lanczos for growing."""
+    tw, th = int(size[0]), int(size[1])
+    h, w = img_rgb.shape[:2]
+    if (w, h) == (tw, th):
+        return img_rgb
+    interp = cv2.INTER_AREA if tw * th < w * h else cv2.INTER_LANCZOS4
+    return cv2.resize(img_rgb, (tw, th), interpolation=interp)
+
+
 def resize_to_scale(img_rgb, orig_hw, scale):
     """Resize the 4x result so the total scale equals `scale` (2, 3 or 4)."""
     h, w = orig_hw
-    th, tw = int(round(h * scale)), int(round(w * scale))
-    if img_rgb.shape[0] == th and img_rgb.shape[1] == tw:
-        return img_rgb
-    interp = cv2.INTER_AREA if scale < config.MODEL_SCALE else cv2.INTER_LANCZOS4
-    return cv2.resize(img_rgb, (tw, th), interpolation=interp)
+    return resize_to(img_rgb, (round(w * scale), round(h * scale)))
