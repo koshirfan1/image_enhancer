@@ -8,14 +8,14 @@ import numpy as np
 from PIL import Image, ImageOps
 
 import config
-from core import analyze, filters, registry, restore, target
+from core import analyze, filters, registry, restore, target, zoo
 
 
 @dataclass
 class Settings:
     # AI upscale / speed
     use_ai: bool = True
-    sr_model: str = "esrgan"  # esrgan | esrgan_anime | general_v3
+    sr_model: str = "esrgan"  # esrgan | esrgan_anime | general_v3 | zoo:<id> | local:<file>
     scale: int = 4
     # AI HD Scaler
     target: str = "scale"          # scale | hd | qhd | 4k | 8k | custom
@@ -66,18 +66,28 @@ def load_image(file_or_path):
     return np.array(src.convert("RGB")), alpha
 
 
+def plan_for(h: int, w: int, settings: Settings):
+    """Output plan without loading the model (its scale comes from metadata / file name)."""
+    return target.plan(h, w, settings, zoo.guess_scale(settings.sr_model))
+
+
 def output_too_big(shape, settings: Settings) -> bool:
     h, w = shape[:2]
-    size = target.plan(h, w, settings).out_size or (w, h)
+    size = plan_for(h, w, settings).out_size or (w, h)
     return max(size) > config.MAX_OUTPUT_SIDE
 
 
-def _ai_stage(out, s: Settings, plan, report):
-    """One 4x pass per planned size: 4x model -> exact size -> optional blend with a plain upscale."""
+def _ai_stage(out, s: Settings, report):
+    """One model pass per planned size: model -> exact size -> optional blend with a plain upscale.
+
+    Returns (image, plan). The plan is rebuilt with the loaded model's real scale.
+    """
     report(0.08, "Model load ho raha hai (pehli baar download hoga)...")
     model = registry.get_esrgan(s.sr_model, lambda p: report(0.08, f"Model download... {int(p * 100)}%"))
     from core.upscaler import ai_upscale, resize_to
 
+    h, w = out.shape[:2]
+    plan = target.plan(h, w, s, int(getattr(model, "scale", config.MODEL_SCALE)))
     n = plan.passes
     for i, size in enumerate(plan.sizes):
         src = out
@@ -89,7 +99,7 @@ def _ai_stage(out, s: Settings, plan, report):
         if s.ai_strength < 0.999:
             up = filters.blend(up, resize_to(src, size), s.ai_strength)
         out = up
-    return out
+    return out, plan
 
 
 def enhance(img_rgb, settings: Settings, src_alpha=None, progress_cb=None) -> Result:
@@ -107,7 +117,7 @@ def enhance(img_rgb, settings: Settings, src_alpha=None, progress_cb=None) -> Re
         s = replace(s, sr_model=prof.sr_model, denoise=max(s.denoise, prof.denoise),
                     jpeg_fix=max(s.jpeg_fix, prof.jpeg_fix))
         notes.append(prof.summary)
-    plan = target.plan(h, w, s)
+    plan = plan_for(h, w, s)
 
     # 1. old photo restoration
     if s.scratches or s.jpeg_fix or s.auto_levels:
@@ -134,7 +144,7 @@ def enhance(img_rgb, settings: Settings, src_alpha=None, progress_cb=None) -> Re
 
     # 3. AI upscale
     if s.use_ai and plan.passes:
-        out = _ai_stage(out, s, plan, report)
+        out, plan = _ai_stage(out, s, report)
         ow, oh = plan.out_size
         notes.append(f"AI upscale: {w} x {h} -> {ow} x {oh} ({plan.passes} pass)")
     if plan.note:

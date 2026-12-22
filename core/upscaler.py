@@ -10,6 +10,7 @@ import copy
 import cv2
 import numpy as np
 import torch
+import torch.nn.functional as F
 
 import config
 
@@ -64,17 +65,31 @@ def _ramp(n_out: int, ramp_len: int, left: bool, right: bool) -> np.ndarray:
     return w
 
 
+def _pad_input(x, multiple: int, min_size: int, square: bool):
+    """Pad a BCHW tensor (bottom/right) to the model's size rules. Output is cropped afterwards."""
+    h, w = x.shape[2:]
+    th, tw = max(h, min_size), max(w, min_size)
+    if square:
+        th = tw = max(th, tw)
+    th, tw = -(-th // multiple) * multiple, -(-tw // multiple) * multiple
+    ph, pw = th - h, tw - w
+    if not (ph or pw):
+        return x
+    mode = "reflect" if ph < h and pw < w else "replicate"
+    return F.pad(x, (0, pw, 0, ph), mode=mode)
+
+
 @torch.inference_mode()
-def _run_tiles(img_rgb, model, device, tile, use_half, progress_cb):
-    s = config.MODEL_SCALE
+def _run_tiles(img_rgb, model, device, tile, use_half, progress_cb, s, rules):
     t = torch.from_numpy(img_rgb).permute(2, 0, 1).float().div(255.0).unsqueeze(0)
     h, w = t.shape[2], t.shape[3]
 
     def run(x):
-        x = x.to(device)
+        th, tw = x.shape[2] * s, x.shape[3] * s
+        x = _pad_input(x.to(device), *rules)
         if use_half:
             x = x.half()
-        r = model(x).float()
+        r = model(x).float()[:, :, :th, :tw]
         if use_half and not torch.isfinite(r).all():
             raise _HalfFailure()
         return r.clamp_(0, 1).cpu()
@@ -111,21 +126,23 @@ def _run_tiles(img_rgb, model, device, tile, use_half, progress_cb):
 
 
 def ai_upscale(img_rgb, model, tile=-1, half="auto", progress_cb=None):
-    """HxWx3 uint8 RGB -> (4H)x(4W)x3 uint8 RGB.
+    """HxWx3 uint8 RGB -> (sH)x(sW)x3 uint8 RGB, where s is the model's scale (model.scale, default 4).
 
     tile: -1 auto, 0 whole image, else tile size.
     half: "auto" | "on" | "off".
     """
     device = next(model.parameters()).device
     on_cuda = device.type == "cuda"
-    use_half = on_cuda and half in ("auto", "on")
+    use_half = on_cuda and half in ("auto", "on") and getattr(model, "supports_half", True)
+    scale = int(getattr(model, "scale", config.MODEL_SCALE))
+    rules = (getattr(model, "multiple_of", 1), getattr(model, "min_size", 0), getattr(model, "square", False))
     factor = getattr(model, "mem_factor", 1.0)
     cur_tile = auto_tile(use_half, factor) if tile < 0 else tile
 
     while True:
         try:
             m = _half_copy(model) if use_half else model
-            return _run_tiles(img_rgb, m, device, cur_tile, use_half, progress_cb)
+            return _run_tiles(img_rgb, m, device, cur_tile, use_half, progress_cb, scale, rules)
         except _HalfFailure:
             use_half = False  # FP16 gave NaN on this GPU -> use FP32
             if tile < 0:

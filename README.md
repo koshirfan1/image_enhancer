@@ -77,6 +77,17 @@ Models pehli baar use par khud download hote hain (`models/` mein):
 ESRGAN ~65 MB (anime ~17 MB, general ~5 MB), GFPGAN ~340 MB, colorize ~57 MB (HD ~220 MB),
 background ~170 MB (u2net) ya ~5 MB (u2netp).
 
+## Model zoo (optional extra upscalers)
+
+```
+pip install torchvision --index-url https://download.pytorch.org/whl/cu126
+pip install -r requirements-zoo.txt
+```
+
+Order zaroori hai: seedha `pip install spandrel` GPU torch ko CPU wale se replace kar sakta hai.
+Dropdown mein `[zoo]` models pehli baar use par download hote hain (4x-UltraSharp sirf non-commercial).
+Apni `.pth` / `.safetensors` upscaler files `models/zoo/` mein daalein.
+
 ## Tests
 
 ```

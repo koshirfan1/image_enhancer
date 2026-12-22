@@ -5,8 +5,12 @@ _cache = {}
 def get_esrgan(key="esrgan", progress_cb=None):
     name = f"sr:{key}"
     if name not in _cache:
-        from core import weights
-        _cache[name] = weights.load_model(key, progress_cb)
+        from core import weights, zoo
+        if zoo.is_zoo(key):
+            from core import zoo_model
+            _cache[name] = zoo_model.load(key, weights.get_device(), progress_cb)
+        else:
+            _cache[name] = weights.load_model(key, progress_cb)
     return _cache[name]
 
 

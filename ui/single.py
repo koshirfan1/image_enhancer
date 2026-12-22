@@ -6,7 +6,7 @@ import torch
 from PIL import Image
 
 import config
-from core import analyze, history, pipeline, target
+from core import analyze, history, pipeline
 from ui.results import render_result
 
 
@@ -19,7 +19,7 @@ def render_single(settings):
     img, src_alpha = pipeline.load_image(uploaded)
     h, w = img.shape[:2]
     st.write(f"Original: **{w} x {h}** px")
-    plan = target.plan(h, w, settings)
+    plan = pipeline.plan_for(h, w, settings)
     if plan.passes:
         ow, oh = plan.out_size
         extra = " (2 pass)" if plan.passes > 1 else ""

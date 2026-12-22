@@ -1,0 +1,5 @@
+# Extra models (model zoo).
+# IMPORTANT: install the CUDA torchvision FIRST, otherwise pip may replace your GPU torch with a CPU one:
+#   pip install torchvision --index-url https://download.pytorch.org/whl/cu126
+#   pip install -r requirements-zoo.txt
+spandrel

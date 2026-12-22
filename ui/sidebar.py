@@ -1,8 +1,10 @@
 """Sidebar controls -> Settings (with one-click presets)."""
+import importlib.util
+
 import streamlit as st
 
 import config
-from core import weights
+from core import weights, zoo
 from core.pipeline import Settings
 
 TILE_OPTIONS = {"Auto (best)": -1, "128": 128, "192": 192, "256": 256, "384": 384, "512": 512, "Whole image": 0}
@@ -56,7 +58,7 @@ def apply_settings(d: dict):
     special = {"sr_model", "tile", "half", "color_model", "bg_model", "target"}
     state = {k: d.get(k, v) for k, v in DEFAULTS.items() if k not in special}
     state["target"] = _rev(config.TARGETS, d.get("target", "scale"), DEFAULTS["target"])
-    state["sr_model"] = _rev(config.UPSCALE_MODELS, d.get("sr_model"), DEFAULTS["sr_model"])
+    state["sr_model"] = _rev(zoo.choices(), d.get("sr_model"), DEFAULTS["sr_model"])
     state["tile"] = _rev(TILE_OPTIONS, d.get("tile", -1), DEFAULTS["tile"])
     half = str(d.get("half", "auto")).capitalize()
     state["half"] = half if half in HALF_OPTIONS else DEFAULTS["half"]
@@ -75,9 +77,24 @@ def _apply_preset():
         st.session_state[key] = val
 
 
+def _model_zoo_panel(selected_key):
+    with st.expander("Model zoo (aur upscalers)"):
+        if importlib.util.find_spec("spandrel") is None:
+            st.warning("Zoo models ke liye requirements-zoo.txt ke steps follow karein "
+                       "(pehle CUDA torchvision, phir spandrel).")
+        e = zoo.entry(selected_key)
+        if e:
+            st.info(f"**{e.label}**: {e.note}\n\nScale {e.scale}x, ~{e.size_mb} MB. License: {e.license}")
+        st.caption(f"Apni `.pth` / `.safetensors` upscaler files yahan daalein, phir page refresh karein:\n\n`{config.ZOO_DIR}`")
+        st.caption(f"Local files: {len(zoo.local_files())}. Sirf bharosemand jagah se download ki hui files use karein.")
+
+
 def render_sidebar() -> Settings:
     for k, v in DEFAULTS.items():
         st.session_state.setdefault(k, v)
+    models = zoo.choices()
+    if st.session_state["sr_model"] not in models:  # e.g. a local file was removed
+        st.session_state["sr_model"] = DEFAULTS["sr_model"]
 
     with st.sidebar:
         (st.success if weights.has_gpu() else st.warning)(weights.device_info())
@@ -99,10 +116,11 @@ def render_sidebar() -> Settings:
             st.checkbox("Auto-tune", key="auto_tune", disabled=not ai_on,
                         help="Image dekh kar khud model (photo/anime) aur zaroori denoise + JPEG fix chunta hai.")
             tuned = st.session_state["auto_tune"]
-            st.selectbox("Upscale model", list(config.UPSCALE_MODELS), key="sr_model",
+            st.selectbox("Upscale model", list(models), key="sr_model",
                          disabled=not ai_on or tuned,
                          help="Photo: sab se achha detail. Anime: drawings/illustrations/cartoons. "
-                              "General: bohot tez aur kam VRAM, quality thori kam. Auto-tune on ho to ye khud chuna jata hai.")
+                              "General: bohot tez aur kam VRAM. [zoo] models pehli baar download hote hain. "
+                              "Auto-tune on ho to model khud chuna jata hai.")
             st.slider("AI strength", 0.0, 1.0, step=0.05, key="ai_strength", disabled=not ai_on,
                       help="1.0 = poora AI detail. Result 'plastic' ya 'painted' lage to kam karein (simple upscale se mix hota hai).")
             st.slider("Natural grain", 0.0, 1.0, step=0.05, key="grain",
@@ -111,6 +129,8 @@ def render_sidebar() -> Settings:
                          help="Auto: free VRAM dekh kar sab se bara safe tile (sab se tez). Out of memory aaye to khud chhota kar leta hai.")
             st.selectbox("FP16", HALF_OPTIONS, key="half",
                          help="Auto: GPU par FP16 (tez). Agar output kharab ho to khud FP32 par chala jata hai.")
+
+        _model_zoo_panel(models[st.session_state["sr_model"]])
 
         with st.expander("Old photo restore"):
             st.checkbox("Scratches / lines hatao", key="scratches")
@@ -147,7 +167,7 @@ def render_sidebar() -> Settings:
 
     g = st.session_state
     return Settings(
-        use_ai=g["use_ai"], sr_model=config.UPSCALE_MODELS[g["sr_model"]], scale=g["scale"],
+        use_ai=g["use_ai"], sr_model=models[g["sr_model"]], scale=g["scale"],
         target=config.TARGETS[g["target"]], custom_long_side=int(g["custom_long_side"]), auto_tune=g["auto_tune"],
         ai_strength=g["ai_strength"], grain=g["grain"],
         tile=TILE_OPTIONS[g["tile"]], half=g["half"].lower(),

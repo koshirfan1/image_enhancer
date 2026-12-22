@@ -8,6 +8,7 @@ from pathlib import Path
 from PIL import Image
 
 import config
+from core import zoo
 
 THUMB_SIZE = 320
 
@@ -28,7 +29,7 @@ def fmt_value(key, value):
     if isinstance(value, bool):
         return "On" if value else "Off"
     if key == "sr_model":
-        return _reverse(config.UPSCALE_MODELS, value)
+        return zoo.label_for(value)
     if key == "color_model":
         return _reverse(config.COLOR_MODELS, value)
     if key == "bg_model":

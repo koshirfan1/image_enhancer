@@ -3,12 +3,13 @@ from pathlib import Path
 
 ROOT_DIR = Path(__file__).resolve().parent
 MODELS_DIR = ROOT_DIR / "models"
+ZOO_DIR = MODELS_DIR / "zoo"  # drop extra .pth / .safetensors upscalers here
 INPUT_DIR = ROOT_DIR / "input"
 OUTPUT_DIR = ROOT_DIR / "output"
 HISTORY_DIR = ROOT_DIR / "history"
 MAX_HISTORY = 30  # oldest results are removed beyond this
 
-for _d in (MODELS_DIR, INPUT_DIR, OUTPUT_DIR, HISTORY_DIR):
+for _d in (MODELS_DIR, ZOO_DIR, INPUT_DIR, OUTPUT_DIR, HISTORY_DIR):
     _d.mkdir(exist_ok=True)
 
 MODEL_SCALE = 4  # native scale of RealESRGAN_x4plus
