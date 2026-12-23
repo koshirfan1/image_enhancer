@@ -21,6 +21,7 @@ KEY_LABELS = {
     "color_strength": "Color strength", "faces": "Face restore", "face_strength": "Face strength",
     "denoise": "Denoise", "sharpen": "Sharpen", "clahe": "Local contrast", "saturation": "Saturation",
     "remove_bg": "Background remove", "bg_model": "BG model", "bg_mode": "Background",
+    "tta": "Self-ensemble",
     "bg_color": "BG color", "bg_feather": "Edge softness",
 }
 

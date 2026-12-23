@@ -10,11 +10,20 @@ from core.pipeline import Settings
 TILE_OPTIONS = {"Auto (best)": -1, "128": 128, "192": 192, "256": 256, "384": 384, "512": 512, "Whole image": 0}
 HALF_OPTIONS = ["Auto", "On", "Off"]
 BG_MODES = ["Transparent", "White", "Black", "Custom color"]
+TTA_OPTIONS = {"Off": 1, "x4 (4x slow)": 4, "x8 (8x slow)": 8}
+
+# Quality tiers only change speed/quality settings; restore, faces, filters etc. stay as they are.
+QUALITY_TIERS = {
+    "Custom": None,
+    "Fast": {"sr_model": "General (fast, light)", "auto_tune": False, "tta": "Off"},
+    "Balanced": {"sr_model": "Photo (best quality)", "tta": "Off"},
+    "Max": {"sr_model": "Photo (best quality)", "tta": "x8 (8x slow)"},
+}
 
 DEFAULTS = {
     "use_ai": True, "sr_model": "Photo (best quality)", "scale": 4, "tile": "Auto (best)", "half": "Auto",
     "target": "Scale factor (2x/3x/4x)", "custom_long_side": 2560, "auto_tune": False,
-    "ai_strength": 1.0, "grain": 0.0,
+    "ai_strength": 1.0, "grain": 0.0, "tta": "Off",
     "scratches": False, "scratch_sens": 0.5, "jpeg_fix": 0, "auto_levels": 0.0,
     "colorize": False, "color_model": "Standard (57 MB)", "color_strength": 1.0,
     "faces": False, "face_strength": 0.8,
@@ -55,8 +64,9 @@ def apply_settings(d: dict):
 
     Use as a button on_click callback (widget state can only be set before widgets are drawn).
     """
-    special = {"sr_model", "tile", "half", "color_model", "bg_model", "target"}
+    special = {"sr_model", "tile", "half", "color_model", "bg_model", "target", "tta"}
     state = {k: d.get(k, v) for k, v in DEFAULTS.items() if k not in special}
+    state["tta"] = _rev(TTA_OPTIONS, d.get("tta", 1), DEFAULTS["tta"])
     state["target"] = _rev(config.TARGETS, d.get("target", "scale"), DEFAULTS["target"])
     state["sr_model"] = _rev(zoo.choices(), d.get("sr_model"), DEFAULTS["sr_model"])
     state["tile"] = _rev(TILE_OPTIONS, d.get("tile", -1), DEFAULTS["tile"])
@@ -67,6 +77,11 @@ def apply_settings(d: dict):
     for k, v in state.items():
         st.session_state[k] = v
     st.session_state["preset"] = "Custom"
+
+
+def _apply_quality():
+    for key, val in (QUALITY_TIERS.get(st.session_state["quality_tier"]) or {}).items():
+        st.session_state[key] = val
 
 
 def _apply_preset():
@@ -103,6 +118,8 @@ def render_sidebar() -> Settings:
                      help="Ek click mein sab settings. Phir neeche se tweak kar sakte hain.")
 
         with st.expander("AI Upscale + Speed", expanded=True):
+            st.selectbox("Quality", list(QUALITY_TIERS), key="quality_tier", on_change=_apply_quality,
+                         help="Fast: halka model, jaldi. Balanced: best model. Max: best model + self-ensemble (8x slow).")
             st.checkbox("Real-ESRGAN upscale", key="use_ai")
             ai_on = st.session_state["use_ai"]
             st.selectbox("Output size", list(config.TARGETS), key="target", disabled=not ai_on,
@@ -125,6 +142,9 @@ def render_sidebar() -> Settings:
                       help="1.0 = poora AI detail. Result 'plastic' ya 'painted' lage to kam karein (simple upscale se mix hota hai).")
             st.slider("Natural grain", 0.0, 1.0, step=0.05, key="grain",
                       help="Halka film grain, AI ki zyada smooth look chhupata hai.")
+            st.selectbox("Self-ensemble", list(TTA_OPTIONS), key="tta", disabled=not ai_on,
+                         help="Image ko ghuma/palat kar kai baar upscale karke average: thora saaf, kam artifacts, "
+                              "lekin 4-8x slow. Texture halki si narm ho sakti hai.")
             st.selectbox("Tile size", list(TILE_OPTIONS), key="tile",
                          help="Auto: free VRAM dekh kar sab se bara safe tile (sab se tez). Out of memory aaye to khud chhota kar leta hai.")
             st.selectbox("FP16", HALF_OPTIONS, key="half",
@@ -170,7 +190,7 @@ def render_sidebar() -> Settings:
         use_ai=g["use_ai"], sr_model=models[g["sr_model"]], scale=g["scale"],
         target=config.TARGETS[g["target"]], custom_long_side=int(g["custom_long_side"]), auto_tune=g["auto_tune"],
         ai_strength=g["ai_strength"], grain=g["grain"],
-        tile=TILE_OPTIONS[g["tile"]], half=g["half"].lower(),
+        tile=TILE_OPTIONS[g["tile"]], half=g["half"].lower(), tta=TTA_OPTIONS[g["tta"]],
         scratches=g["scratches"], scratch_sens=g["scratch_sens"], jpeg_fix=g["jpeg_fix"], auto_levels=g["auto_levels"],
         colorize=g["colorize"], color_model=config.COLOR_MODELS[g["color_model"]], color_strength=g["color_strength"],
         faces=g["faces"], face_strength=g["face_strength"],

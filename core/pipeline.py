@@ -8,7 +8,7 @@ import numpy as np
 from PIL import Image, ImageOps
 
 import config
-from core import analyze, filters, registry, restore, target, zoo
+from core import analyze, filters, registry, restore, target, tta, zoo
 
 
 @dataclass
@@ -24,6 +24,7 @@ class Settings:
     ai_strength: float = 1.0       # 1 = pure AI, lower = mix in a plain upscale (less "painted")
     grain: float = 0.0             # subtle film grain at the end, 0..1
     tile: int = -1            # -1 auto, 0 whole image, else tile size
+    tta: int = 1              # self-ensemble: 1 off, 4 or 8 passes averaged
     half: str = "auto"        # auto | on | off
     # old photo restore
     scratches: bool = False
@@ -91,8 +92,9 @@ def _ai_stage(out, s: Settings, report):
     n = plan.passes
     for i, size in enumerate(plan.sizes):
         src = out
-        up = ai_upscale(
-            src, model, tile=s.tile, half=s.half,
+        up = tta.self_ensemble(
+            lambda x, cb: ai_upscale(x, model, tile=s.tile, half=s.half, progress_cb=cb),
+            src, s.tta,
             progress_cb=lambda p, i=i: report(0.10 + 0.55 * ((i + p) / n), f"AI upscale {i + 1}/{n}... {int(p * 100)}%"),
         )
         up = resize_to(up, size)

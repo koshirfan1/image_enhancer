@@ -35,7 +35,8 @@ ASSETS = {
         "min_bytes": 4_000_000,
     },
     "gfpgan": {
-        "url": f"{_GH}/facefusion/facefusion-assets/releases/download/models/gfpgan_1.4.onnx",
+        "url": f"{_GH}/facefusion/facefusion-assets/releases/download/models-3.0.0/gfpgan_1.4.onnx",
+        "mirrors": ["https://huggingface.co/facefusion/models-3.0.0/resolve/main/gfpgan_1.4.onnx"],
         "path": MODELS_DIR / "gfpgan_1.4.onnx",
         "min_bytes": 300_000_000,
     },
@@ -50,8 +51,13 @@ ASSETS = {
         "min_bytes": 200_000_000,
     },
     "yunet": {
-        "url": f"{_GH}/opencv/opencv_zoo/raw/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx",
-        "path": MODELS_DIR / "face_detection_yunet_2023mar.onnx",
+        # OpenCV 5 needs the dynamic-input "2026may" YuNet (the 2023mar one has a fixed input size)
+        "url": "https://huggingface.co/opencv/face_detection_yunet/resolve/main/face_detection_yunet_2026may.onnx",
+        "mirrors": [
+            "https://huggingface.co/pollen-robotics/face_detection_yunet_2026may/resolve/main/face_detection_yunet_2026may.onnx",
+            f"{_GH}/opencv/opencv_zoo/raw/main/models/face_detection_yunet/face_detection_yunet_2026may.onnx",
+        ],
+        "path": MODELS_DIR / "face_detection_yunet_2026may.onnx",
         "min_bytes": 100_000,
     },
     "u2net": {

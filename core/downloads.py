@@ -33,5 +33,12 @@ def download(url, path, min_bytes=1_000_000, progress_cb=None):
 
 
 def ensure_asset(name, progress_cb=None):
+    """Download an asset from config.ASSETS, trying its mirrors if the main link fails."""
     a = config.ASSETS[name]
-    return download(a["url"], a["path"], a["min_bytes"], progress_cb)
+    errors = []
+    for url in [a["url"], *a.get("mirrors", [])]:
+        try:
+            return download(url, a["path"], a["min_bytes"], progress_cb)
+        except (OSError, RuntimeError) as e:  # HTTPError/URLError are OSError
+            errors.append(f"{url} -> {e}")
+    raise RuntimeError(f"'{name}' download nahi hua:\n" + "\n".join(errors))
