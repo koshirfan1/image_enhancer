@@ -1,4 +1,7 @@
-"""Face restoration: YuNet detection + 5-point alignment + GFPGAN v1.4 (ONNX)."""
+"""Face restoration: YuNet detection + 5-point alignment + GFPGAN v1.4 or CodeFormer (ONNX).
+
+Note: CodeFormer's license (S-Lab 1.0) allows non-commercial use only.
+"""
 import cv2
 import numpy as np
 
@@ -23,14 +26,14 @@ _MASK = _make_mask()
 
 
 class FaceRestorer:
-    def __init__(self, progress_cb=None):
+    def __init__(self, progress_cb=None, model="gfpgan"):
         import onnxruntime as ort
 
-        gfpgan = ensure_asset("gfpgan", progress_cb)
+        weights = ensure_asset(model, progress_cb)
         yunet = ensure_asset("yunet")
         avail = ort.get_available_providers()
         providers = [p for p in ("CUDAExecutionProvider", "CPUExecutionProvider") if p in avail]
-        self.session = ort.InferenceSession(str(gfpgan), providers=providers)
+        self.session = ort.InferenceSession(str(weights), providers=providers)
         self.input_name = self.session.get_inputs()[0].name
         self.provider = self.session.get_providers()[0]
         self.detector = cv2.FaceDetectorYN.create(str(yunet), "", (320, 320), 0.6, 0.3, 5000)
@@ -46,14 +49,22 @@ class FaceRestorer:
             return []
         return [f[4:14].reshape(5, 2) / scale for f in faces]
 
-    def _enhance_crop(self, crop_rgb):
+    def _feed(self, x, fidelity):
+        """GFPGAN takes only the image; CodeFormer also takes a 'weight' (fidelity) input."""
+        feed = {self.input_name: x}
+        for inp in self.session.get_inputs()[1:]:
+            dtype = np.float64 if "double" in inp.type else np.float32
+            feed[inp.name] = np.array([fidelity], dtype=dtype)
+        return feed
+
+    def _enhance_crop(self, crop_rgb, fidelity=0.7):
         x = crop_rgb.astype(np.float32) / 255.0
         x = ((x - 0.5) / 0.5).transpose(2, 0, 1)[None].astype(np.float32)
-        y = self.session.run(None, {self.input_name: x})[0][0]
+        y = self.session.run(None, self._feed(x, fidelity))[0][0]
         y = (np.clip(y, -1, 1) + 1) / 2
         return (y.transpose(1, 2, 0) * 255.0).round().astype(np.uint8)
 
-    def restore(self, img_rgb, strength=0.8):
+    def restore(self, img_rgb, strength=0.8, fidelity=0.7):
         """Returns (image, number_of_faces_restored)."""
         faces = self._detect(img_rgb)
         if not faces:
@@ -68,7 +79,7 @@ class FaceRestorer:
                 continue
             crop = cv2.warpAffine(img_rgb, M, (_SIZE, _SIZE), flags=cv2.INTER_LINEAR,
                                   borderMode=cv2.BORDER_REPLICATE)
-            fixed = self._enhance_crop(crop)
+            fixed = self._enhance_crop(crop, fidelity)
             if strength < 1.0:
                 fixed = cv2.addWeighted(fixed, strength, crop, 1.0 - strength, 0)
 

@@ -20,8 +20,8 @@ Rule: har step ke baad app chala kar check karein, phir agla step.
 - [x] Phase A: target size (HD/QHD/4K/8K/custom), 2-pass, auto-tune, feathered tiles, AI strength, grain, luminance-only sharpen
 - [x] Phase B: model zoo (spandrel: UltraSharp, SwinIR x4/x2, BSRGAN, x2plus + models/zoo/ local files)
 - [x] Phase C: quality tiers (Fast/Balanced/Max), self-ensemble (TTA x4/x8)
-- [ ] Phase D: CodeFormer for faces
-- [ ] Phase E: benchmark tool (contact sheet + PSNR/SSIM)
+- [x] Phase D: CodeFormer for faces (fidelity slider, non-commercial license)
+- [x] Phase E: benchmark tab (contact sheet, time, PSNR/SSIM) + app smoke test
 
 ## Baad mein
 - CodeFormer, BiRefNet cutout + manual brush, video/GIF, desktop app (pywebview/PyInstaller),

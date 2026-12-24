@@ -50,6 +50,12 @@ ASSETS = {
         "path": MODELS_DIR / "ddcolor-paper-tiny.onnx",
         "min_bytes": 200_000_000,
     },
+    "codeformer": {
+        "url": "https://huggingface.co/facefusion/models-3.0.0/resolve/main/codeformer.onnx",
+        "mirrors": [f"{_GH}/facefusion/facefusion-assets/releases/download/models-3.0.0/codeformer.onnx"],
+        "path": MODELS_DIR / "codeformer.onnx",
+        "min_bytes": 350_000_000,
+    },
     "yunet": {
         # OpenCV 5 needs the dynamic-input "2026may" YuNet (the 2023mar one has a fixed input size)
         "url": "https://huggingface.co/opencv/face_detection_yunet/resolve/main/face_detection_yunet_2026may.onnx",
@@ -74,6 +80,7 @@ ASSETS = {
 
 BG_MODELS = {"u2net (quality)": "u2net", "u2netp (fast)": "u2netp"}
 COLOR_MODELS = {"Standard (57 MB)": "ddcolor_int8", "HD (220 MB)": "ddcolor_fp32"}
+FACE_MODELS = {"GFPGAN 1.4 (340 MB)": "gfpgan", "CodeFormer (377 MB)": "codeformer"}
 
 # Output size choices (AI HD Scaler). Long side in px is in TARGET_LONG_SIDE.
 TARGETS = {

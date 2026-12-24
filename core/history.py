@@ -21,7 +21,7 @@ KEY_LABELS = {
     "color_strength": "Color strength", "faces": "Face restore", "face_strength": "Face strength",
     "denoise": "Denoise", "sharpen": "Sharpen", "clahe": "Local contrast", "saturation": "Saturation",
     "remove_bg": "Background remove", "bg_model": "BG model", "bg_mode": "Background",
-    "tta": "Self-ensemble",
+    "tta": "Self-ensemble", "face_model": "Face model", "face_fidelity": "CodeFormer fidelity",
     "bg_color": "BG color", "bg_feather": "Edge softness",
 }
 
@@ -31,6 +31,8 @@ def fmt_value(key, value):
         return "On" if value else "Off"
     if key == "sr_model":
         return zoo.label_for(value)
+    if key == "face_model":
+        return _reverse(config.FACE_MODELS, value)
     if key == "color_model":
         return _reverse(config.COLOR_MODELS, value)
     if key == "bg_model":

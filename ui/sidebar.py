@@ -26,7 +26,7 @@ DEFAULTS = {
     "ai_strength": 1.0, "grain": 0.0, "tta": "Off",
     "scratches": False, "scratch_sens": 0.5, "jpeg_fix": 0, "auto_levels": 0.0,
     "colorize": False, "color_model": "Standard (57 MB)", "color_strength": 1.0,
-    "faces": False, "face_strength": 0.8,
+    "faces": False, "face_model": "GFPGAN 1.4 (340 MB)", "face_fidelity": 0.7, "face_strength": 0.8,
     "denoise": 0, "sharpen": 0.3, "clahe": 0.0, "saturation": 1.0,
     "remove_bg": False, "bg_model": "u2net (quality)", "bg_mode": "Transparent",
     "bg_color": "#ffffff", "bg_feather": 1.0,
@@ -64,8 +64,9 @@ def apply_settings(d: dict):
 
     Use as a button on_click callback (widget state can only be set before widgets are drawn).
     """
-    special = {"sr_model", "tile", "half", "color_model", "bg_model", "target", "tta"}
+    special = {"sr_model", "tile", "half", "color_model", "bg_model", "target", "tta", "face_model"}
     state = {k: d.get(k, v) for k, v in DEFAULTS.items() if k not in special}
+    state["face_model"] = _rev(config.FACE_MODELS, d.get("face_model"), DEFAULTS["face_model"])
     state["tta"] = _rev(TTA_OPTIONS, d.get("tta", 1), DEFAULTS["tta"])
     state["target"] = _rev(config.TARGETS, d.get("target", "scale"), DEFAULTS["target"])
     state["sr_model"] = _rev(zoo.choices(), d.get("sr_model"), DEFAULTS["sr_model"])
@@ -165,9 +166,15 @@ def render_sidebar() -> Settings:
                       help="1.0 = normal. Rang phikay lagein to badhayein.")
             st.selectbox("Colorize model", list(config.COLOR_MODELS), key="color_model", disabled=off)
 
-        with st.expander("Face restore (GFPGAN)"):
-            st.checkbox("Chehra saaf karo", key="faces", help="Pehli baar ~340 MB model download hoga")
-            st.slider("Strength", 0.1, 1.0, key="face_strength", disabled=not st.session_state["faces"],
+        with st.expander("Face restore"):
+            st.checkbox("Chehra saaf karo", key="faces", help="Model pehli baar use par download hota hai")
+            no_face = not st.session_state["faces"]
+            st.selectbox("Face model", list(config.FACE_MODELS), key="face_model", disabled=no_face,
+                         help="GFPGAN: tez, smooth. CodeFormer: bigre/dhundle chehron par aksar behtar (non-commercial license).")
+            if config.FACE_MODELS[st.session_state["face_model"]] == "codeformer":
+                st.slider("Fidelity (asal se qareeb)", 0.0, 1.0, step=0.05, key="face_fidelity", disabled=no_face,
+                          help="Zyada = asal shakal ke qareeb. Kam = zyada saaf, lekin shakal badal sakti hai.")
+            st.slider("Strength", 0.1, 1.0, key="face_strength", disabled=no_face,
                       help="Kam = original chehre ke qareeb, zyada = zyada saaf")
 
         with st.expander("Filters"):
@@ -193,7 +200,8 @@ def render_sidebar() -> Settings:
         tile=TILE_OPTIONS[g["tile"]], half=g["half"].lower(), tta=TTA_OPTIONS[g["tta"]],
         scratches=g["scratches"], scratch_sens=g["scratch_sens"], jpeg_fix=g["jpeg_fix"], auto_levels=g["auto_levels"],
         colorize=g["colorize"], color_model=config.COLOR_MODELS[g["color_model"]], color_strength=g["color_strength"],
-        faces=g["faces"], face_strength=g["face_strength"],
+        faces=g["faces"], face_model=config.FACE_MODELS[g["face_model"]], face_fidelity=g["face_fidelity"],
+        face_strength=g["face_strength"],
         denoise=g["denoise"], sharpen=g["sharpen"], clahe=g["clahe"], saturation=g["saturation"],
         remove_bg=g["remove_bg"], bg_model=config.BG_MODELS[g["bg_model"]], bg_mode=g["bg_mode"],
         bg_color=g["bg_color"], bg_feather=g["bg_feather"],

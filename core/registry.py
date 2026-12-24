@@ -22,11 +22,12 @@ def get_colorizer(key="ddcolor_int8", progress_cb=None):
     return _cache[name]
 
 
-def get_faces(progress_cb=None):
-    if "faces" not in _cache:
+def get_faces(model="gfpgan", progress_cb=None):
+    name = f"faces:{model}"
+    if name not in _cache:
         from core.faces import FaceRestorer
-        _cache["faces"] = FaceRestorer(progress_cb)
-    return _cache["faces"]
+        _cache[name] = FaceRestorer(progress_cb, model)
+    return _cache[name]
 
 
 def get_background(name="u2net", progress_cb=None):

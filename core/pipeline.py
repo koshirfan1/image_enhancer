@@ -37,6 +37,8 @@ class Settings:
     color_strength: float = 1.0
     # faces
     faces: bool = False
+    face_model: str = "gfpgan"   # gfpgan | codeformer
+    face_fidelity: float = 0.7   # CodeFormer only: higher = closer to the original face
     face_strength: float = 0.8
     # filters
     denoise: int = 0
@@ -154,9 +156,9 @@ def enhance(img_rgb, settings: Settings, src_alpha=None, progress_cb=None) -> Re
 
     # 4. faces (after upscale so faces get the full resolution)
     if s.faces:
-        report(0.68, "Face restore (pehli baar ~340 MB model download hoga)...")
-        restorer = registry.get_faces(lambda p: report(0.68, f"GFPGAN download... {int(p * 100)}%"))
-        out, n = restorer.restore(out, s.face_strength)
+        report(0.68, "Face restore (pehli baar ~340-380 MB model download hoga)...")
+        restorer = registry.get_faces(s.face_model, lambda p: report(0.68, f"Face model download... {int(p * 100)}%"))
+        out, n = restorer.restore(out, s.face_strength, s.face_fidelity)
         notes.append(f"{n} chehra restore hua" if n else "Koi chehra nahi mila")
 
     # 5. look
